@@ -1,0 +1,47 @@
+From aeda52a38ab60cff36bd4114d6cc6e938c9c638c Mon Sep 17 00:00:00 2001
+From: Yanny57 <duke57883@outlook.com>
+Date: Fri, 18 Dec 2026 07:28:11 -0500
+Subject: [PATCH 1/2] build: Pass qcom separated dt.img to mkbootimg
+
+BOARD_KERNEL_SEPARATED_DT devices (msm8974 etc.) need dt.img appended
+after second with its size in the v0 header_version field; without it
+the bootloader refuses to boot. Restores the 18.1-era hook.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I5fee3a256e999cc5eee41c22d42539ddf7103d1a
+---
+ core/Makefile | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/core/Makefile b/core/Makefile
+index 63ab2ef..6b79d7b 100644
+--- a/core/Makefile
++++ b/core/Makefile
+@@ -1350,6 +1350,12 @@ else ifndef BUILDING_VENDOR_BOOT_IMAGE # && BOARD_USES_GENERIC_KERNEL_IMAGE != t
+   endif
+ endif # BUILDING_VENDOR_BOOT_IMAGE == "" && BOARD_USES_GENERIC_KERNEL_IMAGE != true
+ 
++# Legacy qcom separated device tree (dt.img appended after second, size in header v0)
++ifeq ($(strip $(BOARD_KERNEL_SEPARATED_DT)),true)
++  INTERNAL_BOOTIMAGE_ARGS += --dt $(PRODUCT_OUT)/dt.img
++  BOOTIMAGE_EXTRA_DEPS    += $(PRODUCT_OUT)/dt.img
++endif
++
+ # Define these only if we are building boot
+ ifdef BUILDING_BOOT_IMAGE
+ INSTALLED_BOOTIMAGE_TARGET := $(BUILT_BOOTIMAGE_TARGET)
+@@ -2742,6 +2748,11 @@ ifndef BOARD_RECOVERY_MKBOOTIMG_ARGS
+   BOARD_RECOVERY_MKBOOTIMG_ARGS := $(BOARD_MKBOOTIMG_ARGS)
+ endif
+ 
++ifeq ($(strip $(BOARD_KERNEL_SEPARATED_DT)),true)
++  INTERNAL_RECOVERYIMAGE_ARGS += --dt $(PRODUCT_OUT)/dt.img
++  RECOVERYIMAGE_EXTRA_DEPS    += $(PRODUCT_OUT)/dt.img
++endif
++
+ $(INTERNAL_RECOVERY_RAMDISK_FILES_TIMESTAMP): $(MKBOOTFS) \
+ 	    $(INTERNAL_ROOT_FILES) \
+ 	    $(INSTALLED_RAMDISK_TARGET) \
+-- 
+2.55.0
+

@@ -1,0 +1,107 @@
+From bfc1929a1535af6f04be1bdd4f107a4942273fef Mon Sep 17 00:00:00 2001
+From: Yanny57 <duke57883@outlook.com>
+Date: Fri, 18 Dec 2026 18:24:20 -0500
+Subject: [PATCH] tombstoned: Fall back to named temp files without O_TMPFILE
+
+Kernels before 3.11 don't know __O_TMPFILE, so openat(dir, ".",
+O_TMPFILE|O_WRONLY) degrades to opening the directory for write and
+fails with EISDIR. tombstoned then aborts on every crash request and no
+tombstone or ANR trace is ever written.
+
+On EISDIR/EOPNOTSUPP/EINVAL create a hidden ".tmp_tombstoned_*" file
+instead, rename it into place when the dump completes, and sweep stale
+ones at startup.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ifb17a5e185a6e2325d4bff4ec206fa46e6b15b47
+---
+ debuggerd/tombstoned/tombstoned.cpp | 42 +++++++++++++++++++++++++++++
+ 1 file changed, 42 insertions(+)
+
+diff --git a/debuggerd/tombstoned/tombstoned.cpp b/debuggerd/tombstoned/tombstoned.cpp
+index 1c7cfef..a9f145b 100644
+--- a/debuggerd/tombstoned/tombstoned.cpp
++++ b/debuggerd/tombstoned/tombstoned.cpp
+@@ -14,9 +14,12 @@
+  * limitations under the License.
+  */
+ 
++#include <dirent.h>
+ #include <fcntl.h>
++#include <limits.h>
+ #include <stdio.h>
+ #include <stdlib.h>
++#include <string.h>
+ #include <sys/stat.h>
+ #include <sys/types.h>
+ #include <unistd.h>
+@@ -110,6 +113,7 @@ class CrashQueue {
+     CHECK(max_artifacts_ > max_concurrent_dumps_);
+ 
+     find_oldest_artifact();
++    remove_stale_temporary_files();
+   }
+ 
+   static CrashQueue* for_crash(const Crash* crash) {
+@@ -140,6 +144,14 @@ class CrashQueue {
+     CrashArtifact result;
+ 
+     result.fd.reset(openat(dir_fd_, ".", O_WRONLY | O_APPEND | O_TMPFILE | O_CLOEXEC, 0660));
++    if (result.fd == -1 && (errno == EISDIR || errno == EOPNOTSUPP || errno == EINVAL)) {
++      // Kernels before 3.11 lack O_TMPFILE (the open degrades to the directory itself).
++      // Fall back to a named hidden file that rename_tombstone_fd moves into place.
++      static unsigned int counter = 0;
++      std::string name = StringPrintf("%s%d_%u", kTempFilePrefix, getpid(), counter++);
++      result.fd.reset(openat(dir_fd_, name.c_str(),
++                             O_WRONLY | O_APPEND | O_CREAT | O_EXCL | O_CLOEXEC, 0660));
++    }
+     if (result.fd == -1) {
+       PLOG(FATAL) << "failed to create temporary tombstone in " << dir_path_;
+     }
+@@ -187,6 +199,19 @@ class CrashQueue {
+ 
+   borrowed_fd dir_fd() { return dir_fd_; }
+ 
++  static constexpr const char* kTempFilePrefix = ".tmp_tombstoned_";
++
++  void remove_stale_temporary_files() const {
++    DIR* dir = opendir(dir_path_.c_str());
++    if (dir == nullptr) return;
++    while (struct dirent* de = readdir(dir)) {
++      if (strncmp(de->d_name, kTempFilePrefix, strlen(kTempFilePrefix)) == 0) {
++        unlinkat(dir_fd_, de->d_name, 0);
++      }
++    }
++    closedir(dir);
++  }
++
+   CrashArtifactPaths get_next_artifact_paths() {
+     CrashArtifactPaths result;
+     result.text = StringPrintf("%s%02d", file_name_prefix_.c_str(), next_artifact_);
+@@ -412,6 +437,23 @@ static bool rename_tombstone_fd(borrowed_fd fd, borrowed_fd dirfd, const std::st
+ 
+   // This fd is created inside of dirfd in CrashQueue::create_temporary_file.
+   std::string fd_path = StringPrintf("/proc/self/fd/%d", fd.get());
++
++  // Without O_TMPFILE the fd is a named hidden file in dirfd: rename it into place.
++  char target[PATH_MAX];
++  ssize_t len = readlink(fd_path.c_str(), target, sizeof(target) - 1);
++  if (len > 0) {
++    target[len] = '\0';
++    const char* base = strrchr(target, '/');
++    base = base ? base + 1 : target;
++    if (strncmp(base, ".tmp_tombstoned_", strlen(".tmp_tombstoned_")) == 0) {
++      if (renameat(dirfd.get(), base, dirfd.get(), path.c_str()) != 0) {
++        PLOG(ERROR) << "failed to rename tombstone to " << path;
++        return false;
++      }
++      return true;
++    }
++  }
++
+   rc = linkat(AT_FDCWD, fd_path.c_str(), dirfd.get(), path.c_str(), AT_SYMLINK_FOLLOW);
+   if (rc != 0) {
+     PLOG(ERROR) << "failed to link tombstone at " << path;
+-- 
+2.55.0
+

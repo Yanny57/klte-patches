@@ -1,0 +1,34 @@
+From 7720e97b54bcff9c11d4b361e7558ff2488296e5 Mon Sep 17 00:00:00 2001
+From: Yanny57 <duke57883@outlook.com>
+Date: Fri, 18 Dec 2026 18:11:53 -0500
+Subject: [PATCH] camera2: Never hand out a null multi-res start info array
+
+CameraDeviceImpl iterates getMultiResConcurrentReadersStartInfo() in
+onCaptureStarted. The array is only filled when CaptureResultExtras is
+unparcelled; extras built locally by the camera2 legacy (HAL1) shim
+leave it null, crashing every client on the first frame.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I3223e89b7ecbfd5ac876c69276133dd2471ba701
+---
+ .../android/hardware/camera2/impl/CaptureResultExtras.java    | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/core/java/android/hardware/camera2/impl/CaptureResultExtras.java b/core/java/android/hardware/camera2/impl/CaptureResultExtras.java
+index d302a7a7d..3ba4c5d33 100644
+--- a/core/java/android/hardware/camera2/impl/CaptureResultExtras.java
++++ b/core/java/android/hardware/camera2/impl/CaptureResultExtras.java
+@@ -181,6 +181,10 @@ public class CaptureResultExtras implements Parcelable {
+     }
+ 
+     public MultiResConcurrentReadersStartInfo[] getMultiResConcurrentReadersStartInfo() {
++        // Extras built locally (e.g. by the camera2 legacy shim) never set this.
++        if (multiResConcurrentReadersStartInfo == null) {
++            return new MultiResConcurrentReadersStartInfo[0];
++        }
+         return multiResConcurrentReadersStartInfo;
+     }
+ }
+-- 
+2.55.0
+

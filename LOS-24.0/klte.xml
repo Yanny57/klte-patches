@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <!-- Galaxy S5 klte (kltetmo) on LineageOS 24.0 Go -->
+  <project name="Yanny57/device_samsung_klte" path="device/samsung/klte" remote="github" revision="lineage-24.0" />
+  <project name="Yanny57/device_samsung_msm8974-common" path="device/samsung/msm8974-common" remote="github" revision="lineage-24.0" />
+  <project name="Yanny57/kernel_samsung_msm8974" path="kernel/samsung/msm8974" remote="github" revision="lineage-24.0" clone-depth="1" />
+  <project name="samsung-msm8974/vendor_samsung" path="vendor/samsung" remote="github" revision="lineage-21" clone-depth="1" />
+
+  <!-- msm8974 CAF HALs + legacy qcom sepolicy (LineageOS-UL) -->
+  <project name="LineageOS-UL/android_hardware_qcom_audio" path="hardware/qcom-caf/msm8974/audio" remote="github" revision="lineage-21.0-caf-msm8974" />
+  <project name="Yanny57/android_hardware_qcom_display" path="hardware/qcom-caf/msm8974/display" remote="github" revision="lineage-24.0" />
+  <project name="LineageOS-UL/android_hardware_qcom_media" path="hardware/qcom-caf/msm8974/media" remote="github" revision="lineage-21.0-caf-msm8974" />
+  <project name="LineageOS-UL/android_device_qcom_sepolicy" path="device/qcom/sepolicy-legacy" remote="github" revision="lineage-21.0-legacy" />
+  <project name="LineageOS-UL/android_system_tools_dtbtool" path="system/tools/dtbtool" remote="github" revision="lineage-21.0" />
+
+  <!-- hardware/samsung with AdvancedDisplay, macloader, dtbhtool, libril -->
+  <project name="rINanDO/android_hardware_samsung" path="hardware/samsung" remote="github" revision="lineage-24.0" />
+
+  <!-- GCC 4.9 for the 3.4 kernel (dropped from the LineageOS 24.0 manifest) -->
+  <project name="rINanDO/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9" path="prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.9" remote="github" revision="lineage-20.0" clone-depth="1" />
+  <!-- RTC offset keeper (was a lineage.dependencies of msm8974-common) -->
+  <project name="LineageOS/android_hardware_sony_timekeep" path="hardware/sony/timekeep" remote="github" revision="lineage-24.0" />
+
+  <!-- Patch sets: the Galaxy S2 LOS 24.0 platform patches (pinned) and these klte ones -->
+  <project name="rINanDO/galaxys2-patches" path="patches/galaxys2-patches" remote="github" revision="0fe9c2d783d47ba8b5e821fe4667e043417c7880" />
+  <project name="Yanny57/klte-patches" path="patches/klte-patches" remote="github" revision="main" />
+</manifest>

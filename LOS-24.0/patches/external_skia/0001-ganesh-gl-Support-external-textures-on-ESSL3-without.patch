@@ -1,0 +1,41 @@
+From 7381688c88a39cdfb2a745ea38272419eb0f1851 Mon Sep 17 00:00:00 2001
+From: Yanny57 <duke57883@outlook.com>
+Date: Fri, 18 Dec 2026 08:33:22 -0500
+Subject: [PATCH] ganesh/gl: Support external textures on ESSL3 without the
+ _essl3 extension
+
+Drivers such as Adreno 330 (V@140) return an ES 3.0 context but only
+advertise GL_OES_EGL_image_external. Skia enabled external textures for
+them only in applyDriverCorrectnessWorkarounds (skbug.com/7713), which
+Android's RenderEngine disables, so SurfaceFlinger aborted with "Unable
+to generate SkImage" on the first gralloc buffer. Detect it in initGLSL
+instead, emitting only the ES2 #extension: Adreno rejects
+"#extension GL_OES_EGL_image_external_essl3 : require".
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I3039cfb8aa0ef668199cd4529d4eff239b9a4bb6
+---
+ src/gpu/ganesh/gl/GrGLCaps.cpp | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/src/gpu/ganesh/gl/GrGLCaps.cpp b/src/gpu/ganesh/gl/GrGLCaps.cpp
+index 61f4c84..9a0f311 100644
+--- a/src/gpu/ganesh/gl/GrGLCaps.cpp
++++ b/src/gpu/ganesh/gl/GrGLCaps.cpp
+@@ -1089,6 +1089,13 @@ void GrGLCaps::initGLSL(const GrGLContextInfo& ctxInfo, const GrGLInterface* gli
+             // At least one driver has been found that has this extension without the "GL_" prefix.
+             shaderCaps->fExternalTextureSupport = true;
+             shaderCaps->fExternalTextureExtensionString = "GL_OES_EGL_image_external_essl3";
++        } else if (ctxInfo.glslGeneration() >= SkSL::GLSLGeneration::k330) {
++            // ES3 drivers that only advertise the ES2 extension (e.g. Adreno 3xx) still accept
++            // it in ESSL3 shaders, but reject "#extension GL_OES_EGL_image_external_essl3".
++            // skbug.com/7713 handles this only in the driver workarounds, which Android's
++            // RenderEngine disables, leaving it unable to sample any external (gralloc) buffer.
++            shaderCaps->fExternalTextureSupport = true;
++            shaderCaps->fExternalTextureExtensionString = "GL_OES_EGL_image_external";
+         }
+     }
+ 
+-- 
+2.55.0
+

@@ -1,0 +1,43 @@
+From 3000e7763d6996a8925870a38b255ae389c9d15f Mon Sep 17 00:00:00 2001
+From: Yanny57 <duke57883@outlook.com>
+Date: Fri, 18 Dec 2026 09:27:24 -0500
+Subject: [PATCH] power: Take the DisplayConfig AIDL from commonsys-intf
+
+The qtidisplay headers_namespace of legacy platforms (msm8974) points at
+a display HAL that doesn't define vendor.qti.hardware.display.config, so
+soong analysis failed. PowerHintSession only queries the service at
+runtime and copes with it missing.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ib84493aa570452bad93b304ecd9069a55b86ec90
+---
+ Android.bp | 11 +++++++----
+ 1 file changed, 7 insertions(+), 4 deletions(-)
+
+diff --git a/Android.bp b/Android.bp
+index 6579bd3..1ecdd52 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -74,12 +74,15 @@ cc_binary {
+     ] + select(soong_config_variable("qtidisplay", "libdisplayconfig_qti_namespace"), {
+         any @ flag_val: ["//" + flag_val + ":libdisplayconfig.qti"],
+         default: [],
+-    }) + select(soong_config_variable("qtidisplay", "headers_namespace"), {
+-        any @ flag_val: ["//" + flag_val + ":vendor.qti.hardware.display.config-V12-ndk"],
+-        default: [],
+     }),
+ 
+-    static_libs: select(soong_config_variable("qtipower", "mode_ext_lib"), {
++    static_libs: select(soong_config_variable("qtidisplay", "headers_namespace"), {
++        // Legacy display HALs (e.g. msm8974) don't carry the DisplayConfig AIDL;
++        // take it from commonsys-intf, which every tree has. Link it statically:
++        // that namespace isn't exported, so a shared copy would not be installed.
++        any @ flag_val: ["//vendor/qcom/opensource/commonsys-intf/display:vendor.qti.hardware.display.config-V12-ndk"],
++        default: [],
++    }) + select(soong_config_variable("qtipower", "mode_ext_lib"), {
+         any @ lib: [lib],
+         default: [],
+     }) + select(soong_config_variable("qtipower", "set_interactive_ext_lib"), {
+-- 
+2.55.0
+

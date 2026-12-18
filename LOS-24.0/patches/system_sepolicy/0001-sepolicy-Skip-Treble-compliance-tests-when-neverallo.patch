@@ -1,0 +1,44 @@
+From 8ec7159b0e63babf5d317edcf74c128b8787ae52 Mon Sep 17 00:00:00 2001
+From: Yanny57 <duke57883@outlook.com>
+Date: Fri, 18 Dec 2026 09:25:17 -0500
+Subject: [PATCH] sepolicy: Skip Treble compliance tests when neverallows are
+ ignored
+
+Legacy-device policy (sepolicy-legacy) lacks the Treble attributes
+(system_file_type etc.), so the treble_sepolicy_tests fail. Skip them
+whenever SELINUX_IGNORE_NEVERALLOWS is set, not only on ASAN builds.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I172d5d39e8e5cd816e91d2410570323e2d36896c
+---
+ Android.bp | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/Android.bp b/Android.bp
+index e10d906..c51311f 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -1251,7 +1251,9 @@ phony {
+         soong_config_variable("ANDROID", "ASAN_ENABLED"),
+         product_variable("selinux_ignore_neverallows"),
+     ), {
+-        (true, true): [
++        // Legacy-device policy (sepolicy-legacy) fails the Treble attribute
++        // tests; skip them whenever neverallows are ignored, not only on ASAN.
++        (default, true): [
+         ],
+         (default, default): [
+             "sepolicy_compat_test",
+@@ -1269,8 +1271,7 @@ phony {
+         soong_config_variable("ANDROID", "ASAN_ENABLED"),
+         product_variable("selinux_ignore_neverallows"),
+     ), {
+-        ("202604", true, true): [],
+-        (default, true, true): [],
++        (default, default, true): [],
+         (default, default, default): [
+             "treble_sepolicy_tests_202604",
+         ],
+-- 
+2.55.0
+

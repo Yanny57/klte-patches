@@ -1,0 +1,68 @@
+From 7ed07aa2f056c127b9e7e8f22f9146f1414dcf84 Mon Sep 17 00:00:00 2001
+From: Yanny57 <duke57883@outlook.com>
+Date: Fri, 18 Dec 2026 07:28:11 -0500
+Subject: [PATCH] mkbootimg: Add support for --dt
+
+Legacy qcom LK reads the dt.img size from the v0 header_version slot and
+loads it from right after second. Port of M1cha's 18.1 change.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: If1829bf9ae65d1f9424d7dc966eb09c630ea44fb
+---
+ mkbootimg.py | 12 ++++++++++--
+ 1 file changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/mkbootimg.py b/mkbootimg.py
+index ec29581..5ec10f5 100755
+--- a/mkbootimg.py
++++ b/mkbootimg.py
+@@ -218,8 +218,8 @@ def write_header(args):
+     args.output.write(pack('I', args.base + args.tags_offset))
+     # flash page size
+     args.output.write(pack('I', args.pagesize))
+-    # version of boot image header
+-    args.output.write(pack('I', args.header_version))
++    # version of boot image header, or (v0 qcom) dt size in bytes
++    args.output.write(pack('I', max(args.header_version, filesize(args.dt))))
+     # os version and patch level
+     args.output.write(pack('I', (args.os_version << 11) | args.os_patch_level))
+     # asciiz product name
+@@ -230,6 +230,8 @@ def write_header(args):
+     update_sha(sha, args.kernel)
+     update_sha(sha, args.ramdisk)
+     update_sha(sha, args.second)
++    if args.dt is not None:
++        update_sha(sha, args.dt)
+ 
+     if args.header_version > 0:
+         update_sha(sha, args.recovery_dtbo)
+@@ -540,6 +542,8 @@ def parse_cmdline():
+                         help='print the image ID on standard output')
+     parser.add_argument('--header_version', type=parse_int, default=0,
+                         help='boot image header version')
++    parser.add_argument('--dt', type=FileType('rb'),
++                        help='path to the qcom device tree image (header v0)')
+     parser.add_argument('-o', '--output', type=FileType('wb'),
+                         help='output file name')
+     parser.add_argument('--vendor_boot', type=FileType('wb'),
+@@ -574,6 +578,9 @@ def parse_cmdline():
+         assert len(args.cmdline) <= BOOT_ARGS_SIZE
+         assert len(args.extra_cmdline) <= BOOT_EXTRA_ARGS_SIZE
+ 
++    if args.header_version > 0 and args.dt is not None:
++        raise ValueError('header_version and dt cannot be set at the same time')
++
+     return args
+ 
+ 
+@@ -617,6 +624,7 @@ def write_data(args, pagesize):
+     write_padded_file(args.output, args.kernel, pagesize)
+     write_padded_file(args.output, args.ramdisk, pagesize)
+     write_padded_file(args.output, args.second, pagesize)
++    write_padded_file(args.output, args.dt, pagesize)
+ 
+     if args.header_version > 0 and args.header_version < 3:
+         write_padded_file(args.output, args.recovery_dtbo, pagesize)
+-- 
+2.55.0
+

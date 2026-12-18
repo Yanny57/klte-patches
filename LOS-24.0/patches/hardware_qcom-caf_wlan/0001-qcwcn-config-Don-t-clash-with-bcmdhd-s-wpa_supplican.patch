@@ -1,0 +1,34 @@
+From 2d479ffbdf78cffc0a6dd9d0f0590d9a1b938e47 Mon Sep 17 00:00:00 2001
+From: Yanny57 <duke57883@outlook.com>
+Date: Fri, 18 Dec 2026 09:31:27 -0500
+Subject: [PATCH] qcwcn: config: Don't clash with bcmdhd's wpa_supplicant.conf
+
+BoardConfigQcom adds this namespace on every qcom-caf device, so a
+device with a Broadcom chip (BOARD_WLAN_DEVICE := bcmdhd) ended up with
+two wpa_supplicant.conf modules exported to Make.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ic748a1830676ed01d04082d87298c47886c6f986
+---
+ qcwcn/config/Android.bp | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/qcwcn/config/Android.bp b/qcwcn/config/Android.bp
+index a0f4eb5..ce06c0a 100644
+--- a/qcwcn/config/Android.bp
++++ b/qcwcn/config/Android.bp
+@@ -17,6 +17,11 @@ prebuilt_etc {
+     src: ":wpa_supplicant_conf_gen",
+     sub_dir: "wifi",
+     vendor: true,
++    // Devices with a Broadcom chip get it from hardware/broadcom/wlan.
++    enabled: select(soong_config_variable("wpa_supplicant_8", "board_wlan_device"), {
++        "bcmdhd": false,
++        default: true,
++    }),
+     licenses: [
+         "external_wpa_supplicant_8_license",
+     ],
+-- 
+2.55.0
+
